@@ -4,112 +4,195 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Cari Resi</title>
-<meta name="claude:search" content="Aplikasi pencari resi pengiriman: unggah file PDF atau ZIP berisi banyak label resi, lalu cari nomor resi untuk melihat labelnya dan mengunduhnya satu per satu. Mengenali resi Shopee (SPX), J&T Express, dan J&T Cargo. Tampilan biru es dengan tinta gelap dan aksen merah muda, seperti alat gudang atau packing.">
+<meta name="claude:search" content="Aplikasi pencari resi pengiriman: unggah file PDF atau ZIP berisi banyak label resi, lalu cari satu nomor resi atau banyak sekaligus dari file pesanan Excel (seperti ekspor TikTok Shop) atau daftar yang ditempel. Hasilnya tampil sebagai tabel berisi resi, kurir, penerima dan produk, dan setiap label bisa dilihat dan diunduh sebagai PDF, satu per satu atau semuanya. Mengenali Shopee (SPX), J&T Express dan J&T Cargo.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#dff1f7);--card:light-dark(#fff,#0c3242);--line:light-dark(#b9dbe6,#1d4a5c);--mut:light-dark(#3f6170,#9cc2d0);--acc:#ff2e7e;--spx:#ee4d2d;--jnt:#d7141a;--cgo:#7a3cff}
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#dff1f7);--card:light-dark(#fff,#0c3242);--line:light-dark(#b9dbe6,#1d4a5c);--mut:light-dark(#3f6170,#9cc2d0);--acc:#ff2e7e;--ok:light-dark(#0b7a43,#5fe0a0);--spx:#ee4d2d;--jnt:#d7141a;--cgo:#7a3cff}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
 h1,h2{font-family:"Space Grotesk",Inter,sans-serif;font-weight:700;line-height:1.05;margin:0}
-button,input{font:inherit;color:inherit}
+button,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer;min-height:44px;border-radius:10px;border:0;padding:0 18px;font-weight:600}
+button:disabled{opacity:.5;cursor:default}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+.scroll{overflow-x:auto}
+[hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 
 <style>
-header{padding:28px 0 18px}
+header{padding:26px 0 16px}
 header .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between}
 h1{font-size:clamp(32px,6vw,48px)}
 header p{margin:6px 0 0;color:var(--mut)}
 #drop{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border:2px dashed var(--line);border-radius:14px;padding:14px 16px;background:var(--card)}
 #drop.over{border-color:var(--acc)}
 #drop label{background:var(--ink);color:var(--bg);border-radius:10px;padding:10px 18px;font-weight:600;cursor:pointer;min-height:44px;display:inline-flex;align-items:center}
-#pick{position:absolute;opacity:0;width:1px;height:1px}
-#drop small{color:var(--mut)}
+#pick,#pickx{position:absolute;opacity:0;width:1px;height:1px}
+#drop small{color:var(--mut);max-width:30em}
 </style>
 <header><div class="wrap">
-  <div><h1>Cari Resi</h1><p>Unggah PDF resi, ketik nomornya, unduh labelnya satu per satu.</p></div>
+  <div><h1>Cari Resi</h1><p>Unggah PDF resi, lalu cari satu nomor atau banyak sekaligus dari file pesanan.</p></div>
   <div id="drop">
     <label for="pick">Unggah PDF / ZIP resi</label><input id="pick" type="file" accept="application/pdf,.pdf,.zip,application/zip" multiple>
-    <small>atau seret file ke sini · PDF atau ZIP, bisa beberapa sekaligus</small>
+    <small>atau seret file ke mana saja di halaman ini. File Excel pesanan (TikTok) yang diseret langsung masuk ke Cari banyak.</small>
   </div>
 </div></header>
 
 <style>
-#searchband{background:var(--ink);color:var(--bg);padding:22px 0}
-#searchband .wrap{display:grid;gap:14px}
+#band{background:var(--ink);color:var(--bg);padding:18px 0 20px}
+#band .wrap{display:grid;gap:14px}
+#tabs{display:flex;gap:6px;flex-wrap:wrap}
+#tabs button{background:transparent;color:var(--bg);border:2px solid transparent;opacity:.75}
+#tabs button[aria-selected=true]{border-color:var(--bg);opacity:1}
+#tabs button b{background:var(--acc);color:#fff;border-radius:20px;padding:0 8px;margin-left:6px;font-size:13px}
 .sbox{display:flex;gap:10px;flex-wrap:wrap}
-#q{flex:1 1 280px;min-height:58px;border-radius:12px;border:0;padding:0 18px;font:600 clamp(18px,3vw,24px)/1 "Space Grotesk",Inter,sans-serif;background:var(--bg);color:var(--ink);letter-spacing:.02em}
-#q:disabled{opacity:.6}
-#clr{background:transparent;color:var(--bg);border:2px solid currentColor}
+.big{flex:1 1 280px;min-height:58px;border-radius:12px;border:0;padding:0 18px;font:600 clamp(18px,3vw,24px)/1 "Space Grotesk",Inter,sans-serif;background:var(--bg);color:var(--ink);letter-spacing:.02em}
+.big:disabled{opacity:.6}
+.ghost{background:transparent;color:var(--bg);border:2px solid currentColor}
+.solid{background:var(--bg);color:var(--ink)}
+.hot{background:var(--acc);color:#fff}
 #stats{display:flex;flex-wrap:wrap;gap:8px 22px;font-size:14px;opacity:.9}
 #stats b{font:700 20px "Space Grotesk",sans-serif;margin-right:4px}
 #prog{height:6px;border-radius:3px;background:rgba(255,255,255,.15);overflow:hidden;display:none}
 #prog i{display:block;height:100%;width:0;background:var(--acc)}
+#bulkin{display:grid;gap:10px}
+#bulkin .row2{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+#bulkin label.solid{display:inline-flex;align-items:center;border-radius:10px;padding:0 18px;min-height:44px;font-weight:600;cursor:pointer}
+#paste{width:100%;min-height:84px;border-radius:12px;border:0;padding:12px 14px;background:var(--bg);color:var(--ink);font-size:16px;resize:vertical}
+#bulkinfo{font-size:14px;opacity:.9}
 </style>
-<section id="searchband"><div class="wrap">
-  <div class="sbox">
-    <input id="q" type="search" placeholder="Ketik / scan nomor resi…" autocomplete="off" spellcheck="false" disabled aria-label="Nomor resi">
-    <button id="clr" type="button">Bersihkan</button>
+<section id="band"><div class="wrap">
+  <div id="tabs" role="tablist">
+    <button id="t1" role="tab" aria-selected="true" type="button">Cari satuan</button>
+    <button id="t2" role="tab" aria-selected="false" type="button">Cari banyak<b id="tcount" hidden></b></button>
+  </div>
+  <div id="single" class="sbox">
+    <input id="q" class="big" type="search" placeholder="Ketik / scan nomor resi…" autocomplete="off" spellcheck="false" disabled aria-label="Nomor resi">
+    <button id="clr" class="ghost" type="button">Bersihkan</button>
+  </div>
+  <div id="bulkin" hidden>
+    <div class="row2">
+      <label class="solid" for="pickx">Pilih file pesanan (Excel / CSV)</label><input id="pickx" type="file" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv">
+      <span id="bulkinfo">Kolom resi dibaca otomatis (mis. “Tracking ID” dari TikTok).</span>
+    </div>
+    <textarea id="paste" placeholder="…atau tempel daftar nomor resi di sini, satu per baris" spellcheck="false" aria-label="Daftar nomor resi"></textarea>
+    <div class="row2"><button id="usepaste" class="solid" type="button">Cari daftar ini</button><button id="resetb" class="ghost" type="button">Hapus daftar</button></div>
   </div>
   <div id="prog"><i></i></div>
-  <div id="stats">Belum ada file. Unggah PDF resi untuk mulai.</div>
+  <div id="stats">Belum ada file resi. Unggah PDF resi untuk mulai.</div>
 </div></section>
 
 <style>
 main{padding:22px 0 48px}
-main .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:22px;align-items:start}
-@media(max-width:820px){main .wrap{grid-template-columns:minmax(0,1fr)}}
+#vs .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:22px;align-items:start}
+@media(max-width:820px){#vs .wrap{grid-template-columns:minmax(0,1fr)}}
 #list{display:grid;gap:8px;max-height:72vh;overflow:auto;padding-right:4px}
-.row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;text-align:left;font-weight:400;min-height:56px;width:100%}
+.row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-height:56px;cursor:pointer}
 .row.on{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
-.row .no{font:700 17px "Space Grotesk",sans-serif;overflow-wrap:anywhere}
-.row .no mark{background:var(--acc);color:#fff;border-radius:3px;padding:0 1px}
-.row .sub{font-size:13px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tag{font-size:12px;font-weight:700;color:#fff;border-radius:6px;padding:3px 8px;white-space:nowrap}
-.t-spx{background:var(--spx)}.t-jnt{background:var(--jnt)}.t-cgo{background:var(--cgo)}
+.no{font:700 17px "Space Grotesk",sans-serif;overflow-wrap:anywhere}
+.no mark{background:var(--acc);color:#fff;border-radius:3px;padding:0 1px}
+.sub{font-size:13px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tag{font-size:12px;font-weight:700;color:#fff;border-radius:6px;padding:3px 8px;white-space:nowrap;display:inline-block}
+.t-spx{background:var(--spx)}.t-jnt{background:var(--jnt)}.t-cgo{background:var(--cgo)}.t-none{background:var(--mut)}
 .dl{background:var(--acc);color:#fff;padding:0 14px}
-#empty{color:var(--mut);padding:18px 4px}
-#view{position:sticky;top:12px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;display:grid;gap:12px}
+.see{background:var(--ink);color:var(--bg);padding:0 14px}
+.note{color:var(--mut);padding:18px 4px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;display:grid;gap:12px}
+#view{position:sticky;top:12px}
 @media(max-width:820px){#view{position:static}}
-#vhead{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between}
-#vno{font-size:clamp(22px,4vw,30px);overflow-wrap:anywhere}
-#vmeta{font-size:14px;color:var(--mut)}
-#pages{display:grid;gap:10px;justify-items:center}
-#pages canvas{max-width:100%;height:auto;border:1px solid var(--line);border-radius:6px;background:#fff}
-#vdl{background:var(--acc);color:#fff;font-size:17px}
-#msg{font-size:14px;min-height:1.4em}
-#msg.err{color:var(--acc)}
+.vhead{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between}
+.vno{font-size:clamp(22px,4vw,30px);overflow-wrap:anywhere}
+.vmeta{font-size:14px;color:var(--mut)}
+.pages{display:grid;gap:10px;justify-items:center}
+.pages canvas{max-width:100%;height:auto;border:1px solid var(--line);border-radius:6px;background:#fff}
+.msg{font-size:14px;min-height:1.4em}
+.msg.err{color:var(--acc)}
 .ph{color:var(--mut);text-align:center;padding:40px 10px}
 </style>
-<main><div class="wrap">
-  <section>
-    <div id="list"></div>
-    <div id="empty"></div>
-  </section>
-  <section id="view" aria-live="polite">
+<main>
+<div id="vs"><div class="wrap">
+  <section><div id="list"></div><div id="empty" class="note"></div></section>
+  <section id="view" class="panel" aria-live="polite">
     <div class="ph" id="ph">Pilih resi dari daftar untuk melihat labelnya di sini.</div>
     <div id="vbox" hidden>
-      <div id="vhead">
-        <div><h2 id="vno"></h2><div id="vmeta"></div></div>
-        <button id="vdl" type="button">Unduh PDF</button>
-      </div>
-      <div id="msg"></div>
-      <div id="pages"></div>
+      <div class="vhead"><div><h2 id="vno" class="vno"></h2><div id="vmeta" class="vmeta"></div></div><button id="vdl" class="dl" type="button">Unduh PDF</button></div>
+      <div id="msg" class="msg"></div>
+      <div id="pages" class="pages"></div>
     </div>
   </section>
-</div></main>
+</div></div>
 
+<style>
+#vb .wrap{display:grid;gap:14px}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#fq{flex:1 1 260px;min-height:48px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 14px;font-size:16px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{background:var(--card);border:1px solid var(--line);font-weight:500;padding:0 14px}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#dlall{background:var(--acc);color:#fff}
+table{width:100%;border-collapse:collapse;background:var(--card);border-radius:12px;overflow:hidden;font-size:15px}
+th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:13px;color:var(--mut);font-weight:600;background:color-mix(in srgb,var(--card) 85%,var(--line))}
+tbody tr.on{box-shadow:inset 4px 0 0 var(--acc)}
+td.r{font:700 16px "Space Grotesk",sans-serif;white-space:nowrap}
+td.r mark{background:var(--acc);color:#fff;border-radius:3px;padding:0 1px}
+td.p{font-size:14px;min-width:14em;max-width:26em}
+td .sub{white-space:normal;overflow-wrap:anywhere;max-width:18em}
+.miss{color:var(--acc);font-weight:600;font-size:14px}
+.okk{color:var(--ok);font-weight:600;font-size:14px}
+td.a{white-space:nowrap}
+td.a button{min-height:40px;margin:2px 0}
+#bmsg{font-size:14px;min-height:1.4em}
+#bmsg.err{color:var(--acc)}
+dialog{border:0;border-radius:16px;padding:0;max-width:min(560px,94vw);width:100%;background:var(--card);color:var(--ink)}
+dialog::backdrop{background:rgba(6,34,46,.6)}
+dialog .panel{border:0;max-height:90vh;overflow:auto}
+#dx{background:transparent;border:1px solid var(--line)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 12px;padding-inline-start:7.5rem;text-align:start;max-width:none;white-space:normal}.stack td::before{content:attr(data-l);float:inline-start;width:7rem;margin-inline-start:-7rem;color:var(--mut);font:500 13px Inter,sans-serif}.stack td:empty{display:none}}
+</style>
+<div id="vb" hidden><div class="wrap">
+  <div id="bph" class="panel ph">Pilih atau seret file pesanan Excel dari TikTok, atau tempel daftar resi. Semua resi di daftar itu akan dicari di PDF yang sudah diunggah.</div>
+  <div id="bres" hidden>
+    <div class="tools">
+      <input id="fq" type="search" placeholder="Cari di hasil: resi, nama, produk…" autocomplete="off" spellcheck="false" aria-label="Cari di hasil">
+      <div class="chips" id="chips">
+        <button type="button" data-f="all" aria-pressed="true">Semua</button>
+        <button type="button" data-f="ok" aria-pressed="false">Ditemukan</button>
+        <button type="button" data-f="miss" aria-pressed="false">Tidak ada di PDF</button>
+      </div>
+      <button id="dlall" type="button">Unduh semua yang ditemukan</button>
+    </div>
+    <div id="bmsg"></div>
+    <div class="scroll"><table class="stack" id="tbl">
+      <thead><tr><th>No</th><th>Resi</th><th>Kurir</th><th>Penerima</th><th>Produk</th><th>Qty</th><th>Status</th><th>Aksi</th></tr></thead>
+      <tbody id="tb"></tbody>
+    </table></div>
+    <div id="bempty" class="note"></div>
+  </div>
+</div></div>
+</main>
+
+<dialog id="dlg">
+  <div class="panel">
+    <div class="vhead"><div><h2 id="dno" class="vno"></h2><div id="dmeta" class="vmeta"></div></div>
+      <div class="tools"><button id="ddl" class="dl" type="button">Unduh PDF</button><button id="dx" type="button">Tutup</button></div></div>
+    <div id="dmsg" class="msg"></div>
+    <div id="dpages" class="pages"></div>
+  </div>
+</dialog>
+
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
 /*PARSE-START*/
 const COURIER={spx:'Shopee (SPX)',jnt:'J&T Express',cgo:'J&T Cargo'};
@@ -130,19 +213,56 @@ function parsePage(text){
   return {kind:'other'};
 }
 /*PARSE-END*/
+/*SHEET-START*/
+// rows: array of arrays (header row somewhere near the top). Returns [{resi,name,user,product,qty,courier,order}]
+function parseOrders(rows){
+  const low=r=>r.map(c=>String(c??'').trim().toLowerCase());
+  let h=-1,col={};
+  const pick=(hdr,names)=>{for(const n of names){const i=hdr.indexOf(n);if(i>=0)return i}for(const n of names){const i=hdr.findIndex(x=>x.includes(n));if(i>=0)return i}return -1};
+  for(let i=0;i<Math.min(rows.length,15);i++){
+    const hdr=low(rows[i]);
+    const r=pick(hdr,['tracking id','no. resi','no resi','nomor resi','resi','awb','tracking number','waybill']);
+    if(r>=0){h=i;col={resi:r,
+      name:pick(hdr,['recipient','nama penerima','penerima','receiver']),
+      user:pick(hdr,['buyer username','username (pembeli)','username']),
+      product:pick(hdr,['product name','nama produk','produk']),
+      variation:pick(hdr,['variation','nama variasi','variasi']),
+      qty:pick(hdr,['quantity','jumlah']),
+      courier:pick(hdr,['shipping provider name','opsi pengiriman','jasa kirim','kurir']),
+      order:pick(hdr,['order id','no. pesanan','no pesanan'])};break}
+  }
+  const out=new Map(), g=(r,k)=>col[k]>=0?String(r[col[k]]??'').trim():'';
+  if(h<0){ // no header: take anything that looks like a resi
+    rows.flat().forEach(c=>{const v=String(c??'').trim().toUpperCase();if(/^(SPXID\d{8,}[A-Z]?|J[A-Z]\d{9,12}|\d{12})$/.test(v)&&!out.has(v))out.set(v,{resi:v,name:'',user:'',product:'',qty:'',courier:'',order:''})});
+    return [...out.values()];
+  }
+  for(const r of rows.slice(h+1)){
+    const resi=g(r,'resi').toUpperCase().replace(/\s+/g,'');
+    if(!/^[0-9A-Z]{8,25}$/.test(resi))continue; // skips TikTok's description row and blanks
+    const prod=[g(r,'product'),g(r,'variation')].filter(x=>x&&x.toLowerCase()!=='default').join(' – ');
+    const q=g(r,'qty');
+    let e=out.get(resi);
+    if(!e){e={resi,name:g(r,'name'),user:g(r,'user'),product:[],qty:0,courier:g(r,'courier'),order:g(r,'order')};out.set(resi,e)}
+    if(prod){const ex=e.product.find(p=>p.n===prod);if(ex)ex.q+=(+q||0);else e.product.push({n:prod,q:+q||0})}
+    e.qty+=(+q||0);
+  }
+  return [...out.values()].map(e=>({...e,product:e.product.map(p=>(p.q>1?p.q+'× ':'')+p.n).join('; '),qty:e.qty||''}));
+}
+/*SHEET-END*/
 {
 const $=id=>document.getElementById(id);
-const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const norm=s=>String(s).toUpperCase().replace(/[^0-9A-Z]/g,'');
-const files=[];      // {name, bytes, pdf}
-const index=new Map(); // resi -> {resi,courier,order,product,file,pages:[]}
-let sel=null, dlNs=null, busy=0;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s??'').toUpperCase().replace(/[^0-9A-Z]/g,'');
+const files=[];        // {name,size,bytes,pdf}
+const index=new Map(); // resi -> {resi,courier,order,product,file,pages}
+let sel=null,dlNs=null,mode='single',bulk=[],bulkSrc='',filt='all',bsel=null,dres=null;
 
 if(window.pdfjsLib)pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-try{window.claude?.use?.('downloads').then(d=>{dlNs=d;if(sel)show(sel)}).catch(()=>{});}catch(e){}
+try{window.claude?.use?.('downloads').then(d=>{dlNs=d}).catch(()=>{})}catch(e){}
 
+/* ---------- PDF loading ---------- */
 async function addFile(f){
-  if(!window.pdfjsLib||!window.PDFLib){stats('Pustaka PDF gagal dimuat. Muat ulang halaman.');return}
+  if(!window.pdfjsLib||!window.PDFLib){stats('Pustaka PDF gagal dimuat. Periksa internet lalu muat ulang halaman.');return}
   if(files.some(x=>x.name===f.name&&x.size===f.size)){stats(`"${f.name}" sudah diunggah.`);return}
   const bytes=new Uint8Array(await f.arrayBuffer());
   const pdf=await pdfjsLib.getDocument({data:bytes.slice()}).promise;
@@ -150,23 +270,22 @@ async function addFile(f){
   let product='';
   $('prog').style.display='block';
   for(let p=1;p<=pdf.numPages;p++){
-    const page=await pdf.getPage(p);
-    const tc=await page.getTextContent();
-    const txt=tc.items.map(i=>i.str+(i.hasEOL?'\n':' ')).join('');
-    const r=parsePage(txt);
+    const tc=await (await pdf.getPage(p)).getTextContent();
+    const r=parsePage(tc.items.map(i=>i.str+(i.hasEOL?'\n':' ')).join(''));
     if(r.kind==='header')product=r.title;
     else if(r.kind==='label'){
-      const key=r.resi;
-      let e=index.get(key);
-      if(!e){e={resi:key,courier:r.courier,order:r.order,product,file:fi,pages:[]};index.set(key,e)}
+      let e=index.get(r.resi);
+      if(!e){e={resi:r.resi,courier:r.courier,order:r.order,product,file:fi,pages:[]};index.set(r.resi,e)}
       if(e.file===fi)e.pages.push(p);
     }
     if(p%5===0||p===pdf.numPages){$('prog').firstChild.style.width=(p/pdf.numPages*100)+'%';stats(`Membaca ${f.name}: halaman ${p} dari ${pdf.numPages}…`);await new Promise(r=>setTimeout(r))}
   }
 }
 
+const isSheet=f=>/\.(xlsx|xls|csv)$/i.test(f.name);
 async function handle(list){
-  busy++;
+  list=[...list];
+  const sheet=list.find(isSheet);
   const pdfs=[];
   for(const f of list){
     if(/\.pdf$/i.test(f.name)||f.type==='application/pdf')pdfs.push(f);
@@ -177,107 +296,180 @@ async function handle(list){
         const z=await JSZip.loadAsync(f);
         for(const e of Object.values(z.files)){
           if(e.dir||!/\.pdf$/i.test(e.name)||/(^|\/)(__MACOSX|\._)/.test(e.name))continue;
-          const b=await e.async('blob');
-          pdfs.push(new File([b],e.name.split('/').pop(),{type:'application/pdf'}));
+          pdfs.push(new File([await e.async('blob')],e.name.split('/').pop(),{type:'application/pdf'}));
         }
       }catch(err){stats(`Gagal membuka "${f.name}": ${err.message||err}`)}
     }
   }
-  if(!pdfs.length){busy--;if(!index.size)stats('Tidak ada file PDF yang bisa dibaca.');return}
   for(const f of pdfs){try{await addFile(f)}catch(e){stats(`Gagal membaca "${f.name}": ${e.message||e}`)}}
-  busy--;
   $('prog').style.display='none';
-  $('q').disabled=false;
-  stats();render();$('q').focus();
+  if(index.size)$('q').disabled=false;
+  if(pdfs.length)stats();
+  if(sheet)await loadSheet(sheet);
+  renderSingle();renderBulk();
+  if(pdfs.length&&!sheet&&mode==='single')$('q').focus();
 }
 
 function stats(msg){
   if(msg){$('stats').textContent=msg;return}
+  if(!index.size){$('stats').textContent='Belum ada file resi. Unggah PDF resi untuk mulai.';return}
   const c={spx:0,jnt:0,cgo:0};index.forEach(e=>c[e.courier]++);
-  $('stats').innerHTML=`<span><b>${index.size}</b>resi dari ${files.length} file</span>`+
-    Object.keys(c).map(k=>`<span><b>${c[k]}</b>${esc(COURIER[k])}</span>`).join('');
+  $('stats').innerHTML=`<span><b>${index.size}</b>resi dari ${files.length} file PDF</span>`+
+    Object.keys(c).filter(k=>c[k]).map(k=>`<span><b>${c[k]}</b>${esc(COURIER[k])}</span>`).join('');
 }
 
-function render(){
+/* ---------- Sheet / pasted list ---------- */
+async function loadSheet(f){
+  if(!window.XLSX){$('bulkinfo').textContent='Pustaka Excel gagal dimuat. Muat ulang halaman.';return}
+  try{
+    const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});
+    let found=[];
+    for(const n of wb.SheetNames){
+      const rows=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:false,defval:''});
+      found=parseOrders(rows);if(found.length)break;
+    }
+    if(!found.length){$('bulkinfo').textContent=`Tidak ada nomor resi yang terbaca di "${f.name}".`;return}
+    setBulk(found,f.name);
+  }catch(e){$('bulkinfo').textContent=`Gagal membaca "${f.name}": ${e.message||e}`}
+}
+function setBulk(list,src){
+  bulk=list;bulkSrc=src;filt='all';$('fq').value='';
+  document.querySelectorAll('#chips button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f==='all'));
+  $('bulkinfo').textContent=`${list.length} resi dari ${src}`;
+  setMode('bulk');renderBulk();
+}
+
+/* ---------- Single search ---------- */
+function hl(resi,q){const i=q?norm(resi).indexOf(q):-1;return i>=0?esc(resi.slice(0,i))+'<mark>'+esc(resi.slice(i,i+q.length))+'</mark>'+esc(resi.slice(i+q.length)):esc(resi)}
+function renderSingle(){
   const q=norm($('q').value);
   let rows=[...index.values()];
   if(q)rows=rows.filter(e=>norm(e.resi).includes(q)||(e.order&&norm(e.order).includes(q)));
-  rows.sort((a,b)=>(q&&norm(a.resi)===q?-1:0)-(q&&norm(b.resi)===q?-1:0));
-  const shown=rows.slice(0,200);
-  $('list').innerHTML=shown.map(e=>{
-    const i=norm(e.resi).indexOf(q);
-    const no=q&&i>=0?esc(e.resi.slice(0,i))+'<mark>'+esc(e.resi.slice(i,i+q.length))+'</mark>'+esc(e.resi.slice(i+q.length)):esc(e.resi);
-    return `<div class="row${sel===e.resi?' on':''}" data-r="${esc(e.resi)}" role="button" tabindex="0">
+  if(q)rows.sort((a,b)=>(norm(b.resi)===q)-(norm(a.resi)===q));
+  $('list').innerHTML=rows.slice(0,200).map(e=>`<div class="row${sel===e.resi?' on':''}" data-r="${esc(e.resi)}" role="button" tabindex="0">
       <span class="tag t-${e.courier}">${esc(COURIER[e.courier])}</span>
-      <span><div class="no">${no}</div><div class="sub">${esc(e.product||'—')} · ${esc(files[e.file].name)} · hal. ${e.pages.join(', ')}</div></span>
-      <button class="dl" type="button" data-d="${esc(e.resi)}" aria-label="Unduh ${esc(e.resi)}">Unduh</button></div>`}).join('');
+      <span><div class="no">${hl(e.resi,q)}</div><div class="sub">${esc(e.product||'—')} · ${esc(files[e.file].name)} · hal. ${e.pages.join(', ')}</div></span>
+      <button class="dl" type="button" data-d="${esc(e.resi)}" aria-label="Unduh ${esc(e.resi)}">Unduh</button></div>`).join('');
   $('empty').textContent=!index.size?'':!rows.length?'Resi tidak ditemukan. Cek lagi nomornya, atau unggah file lain.':rows.length>200?`Menampilkan 200 dari ${rows.length}. Ketik lebih lengkap untuk menyaring.`:'';
-  if(q&&rows.length===1&&sel!==rows[0].resi)show(rows[0].resi);
-  if(q&&rows.length&&norm(rows[0].resi)===q&&sel!==rows[0].resi)show(rows[0].resi);
+  if(q&&rows.length&&(rows.length===1||norm(rows[0].resi)===q)&&sel!==rows[0].resi)showIn('v',rows[0].resi);
 }
 
-let renderTok=0;
-async function show(resi){
+/* ---------- Bulk table ---------- */
+function renderBulk(){
+  const n=bulk.length;
+  $('tcount').hidden=!n;$('tcount').textContent=n;
+  $('bph').hidden=!!n;$('bres').hidden=!n;
+  if(!n)return;
+  const q=norm($('fq').value), qt=$('fq').value.trim().toLowerCase();
+  const all=bulk.map((b,i)=>({...b,i,hit:index.get(b.resi)}));
+  const ok=all.filter(x=>x.hit).length;
+  let rows=all.filter(x=>filt==='all'||(filt==='ok'?x.hit:!x.hit));
+  if(qt)rows=rows.filter(x=>(q&&(norm(x.resi).includes(q)||norm(x.order).includes(q)))||[x.name,x.user,x.product,x.courier].some(v=>String(v).toLowerCase().includes(qt)));
+  const bt=document.querySelectorAll('#chips button');
+  bt[0].textContent=`Semua (${n})`;bt[1].textContent=`Ditemukan (${ok})`;bt[2].textContent=`Tidak ada di PDF (${n-ok})`;
+  $('dlall').disabled=!ok;$('dlall').textContent=`Unduh semua yang ditemukan (${ok})`;
+  $('tb').innerHTML=rows.map(x=>{
+    const h=x.hit, cour=h?`<span class="tag t-${h.courier}">${esc(COURIER[h.courier])}</span>`:x.courier?`<span class="tag t-none">${esc(x.courier)}</span>`:'';
+    return `<tr data-r="${esc(x.resi)}"${bsel===x.resi?' class="on"':''}><td>${x.i+1}</td><td class="r">${hl(x.resi,q)}</td><td>${cour}</td>
+      <td>${esc(x.name||x.user||'')}${x.name&&x.user?`<div class="sub">${esc(x.user)}</div>`:''}</td>
+      <td class="p">${esc(x.product||h?.product||'')}</td><td>${esc(x.qty)}</td>
+      <td>${h?`<span class="okk">Ditemukan</span><div class="sub">${esc(files[h.file].name)} · hal. ${h.pages.join(', ')}</div>`:'<span class="miss">Tidak ada di PDF</span>'}</td>
+      <td class="a">${h?`<button class="see" type="button" data-s="${esc(x.resi)}">Lihat</button> <button class="dl" type="button" data-d="${esc(x.resi)}">Unduh</button>`:''}</td></tr>`}).join('');
+  $('bempty').textContent=rows.length?'':'Tidak ada resi yang cocok dengan pencarian ini.';
+  if(!index.size){$('bmsg').className='err';$('bmsg').textContent='Belum ada PDF resi. Unggah PDF / ZIP resi supaya labelnya bisa ditemukan.'}
+  else if($('bmsg').dataset.keep!=='1'){$('bmsg').className='';$('bmsg').textContent=`${ok} dari ${n} resi di ${bulkSrc} ditemukan di PDF.`}
+  // a full resi typed in the filter opens it straight away
+  if(q&&rows.length===1&&rows[0].hit&&norm(rows[0].resi)===q&&dres!==rows[0].resi&&!$('dlg').open)showIn('d',rows[0].resi);
+}
+
+/* ---------- Preview + download ---------- */
+let tok={v:0,d:0};
+async function showIn(w,resi){
   const e=index.get(resi);if(!e)return;
-  sel=resi;
-  document.querySelectorAll('.row').forEach(r=>r.classList.toggle('on',r.dataset.r===resi));
-  $('ph').hidden=true;$('vbox').hidden=false;
-  $('vno').textContent=e.resi;
-  $('vmeta').textContent=[COURIER[e.courier],e.order&&('Pesanan '+e.order),e.product,files[e.file].name+' · hal. '+e.pages.join(', ')].filter(Boolean).join(' · ');
-  $('vdl').hidden=false;
-  $('msg').className='';$('msg').textContent=dlNs===null?'':'';
-  const tok=++renderTok, box=$('pages');box.innerHTML='';
-  const pdf=files[e.file].pdf;
+  const P=w==='v'?{no:'vno',meta:'vmeta',msg:'msg',pages:'pages'}:{no:'dno',meta:'dmeta',msg:'dmsg',pages:'dpages'};
+  if(w==='v'){sel=resi;document.querySelectorAll('.row').forEach(r=>r.classList.toggle('on',r.dataset.r===resi));$('ph').hidden=true;$('vbox').hidden=false}
+  else{dres=bsel=resi;document.querySelectorAll('#tb tr').forEach(r=>r.classList.toggle('on',r.dataset.r===resi));if(!$('dlg').open)$('dlg').showModal()}
+  $(P.no).textContent=e.resi;
+  const b=bulk.find(x=>x.resi===resi);
+  $(P.meta).textContent=[COURIER[e.courier],b&&(b.name||b.user),e.order&&('Pesanan '+e.order),e.product,files[e.file].name+' · hal. '+e.pages.join(', ')].filter(Boolean).join(' · ');
+  $(P.msg).className='msg';$(P.msg).textContent='';
+  const t=++tok[w],box=$(P.pages);box.innerHTML='';
   for(const p of e.pages){
-    const page=await pdf.getPage(p);if(tok!==renderTok)return;
-    const w=Math.min(box.clientWidth||400,520), v0=page.getViewport({scale:1});
-    const sc=w/v0.width*(window.devicePixelRatio||1);
-    const vp=page.getViewport({scale:sc});
-    const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;c.style.width=w+'px';
-    box.appendChild(c);
+    const page=await files[e.file].pdf.getPage(p);if(t!==tok[w])return;
+    const cw=Math.min(box.clientWidth||400,520),v0=page.getViewport({scale:1});
+    const vp=page.getViewport({scale:cw/v0.width*(window.devicePixelRatio||1)});
+    const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;c.style.width=cw+'px';box.appendChild(c);
     await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
   }
 }
-
-async function download(resi){
-  const e=index.get(resi);if(!e)return;
-  const m=$('msg');
-  if(sel!==resi)show(resi);
+async function savePdf(list,name,m){
   try{
-    m.className='';m.textContent='Menyiapkan PDF…';
-    const src=await PDFLib.PDFDocument.load(files[e.file].bytes,{ignoreEncryption:true});
-    const out=await PDFLib.PDFDocument.create();
-    const pg=await out.copyPages(src,e.pages.map(p=>p-1));
-    pg.forEach(p=>out.addPage(p));
-    const data=await out.save();
-    const blob=new Blob([data],{type:'application/pdf'}), name=`RESI_${e.resi}.pdf`;
+    m.className='msg';m.textContent='Menyiapkan PDF…';
+    const out=await PDFLib.PDFDocument.create(),cache={};
+    for(const e of list){
+      const src=cache[e.file]||(cache[e.file]=await PDFLib.PDFDocument.load(files[e.file].bytes,{ignoreEncryption:true}));
+      (await out.copyPages(src,e.pages.map(p=>p-1))).forEach(p=>out.addPage(p));
+    }
+    const blob=new Blob([await out.save()],{type:'application/pdf'});
     if(dlNs)await dlNs.save({filename:name,data:blob});
     else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
-    m.textContent=`RESI_${e.resi}.pdf tersimpan.`;
+    m.textContent=`${name} disimpan.`;
   }catch(err){
-    m.className='err';
+    m.className='msg err';
     m.textContent=err?.code==='declined'?'Unduhan dibatalkan.':err?.code==='rate_limited'?'Tunggu sebentar lalu coba lagi.':'Gagal mengunduh: '+(err?.message||err?.code||err);
   }
 }
+const dlOne=(resi,m)=>{const e=index.get(resi);if(e)savePdf([e],`RESI_${e.resi}.pdf`,m)};
 
+/* ---------- Modes & events ---------- */
+function setMode(m){
+  mode=m;
+  $('t1').setAttribute('aria-selected',m==='single');$('t2').setAttribute('aria-selected',m==='bulk');
+  $('single').hidden=m!=='single';$('bulkin').hidden=m!=='bulk';
+  $('vs').hidden=m!=='single';$('vb').hidden=m!=='bulk';
+}
+$('t1').addEventListener('click',()=>{setMode('single');$('q').focus()});
+$('t2').addEventListener('click',()=>{setMode('bulk');renderBulk()});
 $('pick').addEventListener('change',e=>{handle(e.target.files);e.target.value=''});
-const drop=document.body;
-drop.addEventListener('dragover',e=>{e.preventDefault();$('drop').classList.add('over')});
-drop.addEventListener('dragleave',e=>{if(!e.relatedTarget)$('drop').classList.remove('over')});
-drop.addEventListener('drop',e=>{e.preventDefault();$('drop').classList.remove('over');handle(e.dataTransfer.files)});
-$('q').addEventListener('input',render);
-$('q').addEventListener('keydown',e=>{
-  if(e.key==='Enter'){e.preventDefault();const f=document.querySelector('.row');if(f)show(f.dataset.r);$('q').select()}
+$('pickx').addEventListener('change',e=>{handle(e.target.files);e.target.value=''});
+const dz=$('drop');
+document.body.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('over')});
+document.body.addEventListener('dragleave',e=>{if(!e.relatedTarget)dz.classList.remove('over')});
+document.body.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('over');handle(e.dataTransfer.files)});
+$('q').addEventListener('input',renderSingle);
+$('q').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const f=document.querySelector('.row');if(f)showIn('v',f.dataset.r);$('q').select()}});
+$('clr').addEventListener('click',()=>{$('q').value='';renderSingle();$('q').focus()});
+$('list').addEventListener('click',e=>{const d=e.target.closest('[data-d]');if(d){if(sel!==d.dataset.d)showIn('v',d.dataset.d);dlOne(d.dataset.d,$('msg'));return}const r=e.target.closest('.row');if(r)showIn('v',r.dataset.r)});
+$('list').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList.contains('row'))showIn('v',e.target.dataset.r)});
+$('vdl').addEventListener('click',()=>sel&&dlOne(sel,$('msg')));
+$('usepaste').addEventListener('click',()=>{
+  const seen=new Set(),list=[];
+  $('paste').value.split(/[\s,;]+/).map(s=>s.trim().toUpperCase()).filter(s=>/^[0-9A-Z]{8,25}$/.test(s)).forEach(s=>{if(!seen.has(s)){seen.add(s);list.push({resi:s,name:'',user:'',product:'',qty:'',courier:'',order:''})}});
+  if(!list.length){$('bulkinfo').textContent='Tidak ada nomor resi di teks yang ditempel.';return}
+  setBulk(list,'daftar yang ditempel');
 });
-$('clr').addEventListener('click',()=>{$('q').value='';render();$('q').focus()});
-$('list').addEventListener('click',e=>{
-  const d=e.target.closest('[data-d]');if(d){download(d.dataset.d);return}
-  const r=e.target.closest('.row');if(r)show(r.dataset.r);
+$('resetb').addEventListener('click',()=>{bulk=[];$('paste').value='';$('bulkinfo').textContent='Kolom resi dibaca otomatis (mis. “Tracking ID” dari TikTok).';renderBulk()});
+$('fq').addEventListener('input',()=>{dres=null;renderBulk()});
+$('fq').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const b=$('tb').querySelector('[data-s]');if(b)showIn('d',b.dataset.s)}});
+$('chips').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;filt=b.dataset.f;document.querySelectorAll('#chips button').forEach(x=>x.setAttribute('aria-pressed',x===b));renderBulk()});
+$('tb').addEventListener('click',e=>{
+  const d=e.target.closest('[data-d]');if(d){$('bmsg').dataset.keep='1';dlOne(d.dataset.d,$('bmsg'));return}
+  const s=e.target.closest('[data-s]');if(s)showIn('d',s.dataset.s);
 });
-$('list').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList.contains('row'))show(e.target.dataset.r)});
-$('vdl').addEventListener('click',()=>sel&&download(sel));
+$('dlall').addEventListener('click',()=>{
+  const list=bulk.map(b=>index.get(b.resi)).filter(Boolean);
+  if(!list.length)return;
+  $('bmsg').dataset.keep='1';
+  const base=bulkSrc.replace(/\.[^.]+$/,'').replace(/[^\w.-]+/g,'_').slice(0,60)||'daftar';
+  savePdf(list,`RESI_${base}_${list.length}resi.pdf`,$('bmsg'));
+});
+$('fq').addEventListener('focus',()=>{$('bmsg').dataset.keep=''});
+$('ddl').addEventListener('click',()=>dres&&dlOne(dres,$('dmsg')));
+$('dx').addEventListener('click',()=>$('dlg').close());
+$('dlg').addEventListener('click',e=>{if(e.target===$('dlg'))$('dlg').close()});
+$('dlg').addEventListener('close',()=>{tok.d++;$('fq').focus()});
 }
 </script>
-<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#q').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#q,#paste').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 </body>
 </html>
