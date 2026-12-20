@@ -161,7 +161,7 @@ details summary{cursor:pointer;color:var(--pri);font-size:14px;font-weight:500;m
     <section class="card pad">
       <h3><span class="ms">table_view</span>Daftar resi</h3>
       <p>Seret file pesanan Excel dari TikTok ke halaman ini, atau pilih filenya. Kolom resi (“Tracking ID”) dibaca otomatis.</p>
-      <div class="acts"><label class="tonal" for="pickx"><span class="ms">description</span>Pilih file pesanan</label><input id="pickx" type="file" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"><button id="resetb" class="txt" type="button"><span class="ms">delete</span>Hapus daftar</button></div>
+      <div class="acts"><label class="tonal" for="pickx"><span class="ms">description</span>Pilih file pesanan</label><input id="pickx" type="file" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"><button id="sendb" class="out" type="button"><span class="ms">phone_iphone</span>Kirim ke HP</button><button id="resetb" class="txt" type="button"><span class="ms">delete</span>Hapus daftar</button></div>
       <div id="bulkinfo"></div>
       <details><summary><span class="ms">content_paste</span>Atau tempel daftar nomor resi</summary>
         <div class="col" style="margin-top:8px"><textarea id="paste" placeholder="Satu nomor resi per baris" spellcheck="false" aria-label="Daftar nomor resi"></textarea><div><button id="usepaste" class="tonal" type="button"><span class="ms">search</span>Cari daftar ini</button></div></div>
@@ -248,6 +248,28 @@ dialog .pad{max-height:90vh;overflow:auto}
     <div id="dpages" class="pages"></div>
   </div>
 </dialog>
+<style>
+#share .qr{display:grid;place-items:center;background:#fff;border-radius:16px;padding:12px;min-height:120px;color:#5f6368;text-align:center}
+#share .qr svg{width:min(320px,70vw);height:auto;display:block}
+#slink{width:100%;border:1px solid var(--line);border-radius:12px;background:var(--sur2);padding:10px 12px;font:13px "Roboto Mono",monospace;resize:none;height:72px}
+#share ol{margin:0;padding-left:20px;font-size:14px;color:var(--mut);display:grid;gap:4px}
+#swarn{font-size:14px;color:var(--bad)}
+</style>
+<dialog id="share">
+  <div class="pad">
+    <div class="vhead"><h3><span class="ms">phone_iphone</span>Kirim daftar ke perangkat lain</h3><button id="sx" class="txt" type="button">Tutup</button></div>
+    <div id="swarn" hidden></div>
+    <div class="qr" id="qr"></div>
+    <ol>
+      <li>Buka kamera HP, arahkan ke QR code ini, lalu buka linknya.</li>
+      <li>Atau salin link di bawah dan kirim ke HP lewat WhatsApp.</li>
+      <li>Daftar, packer, kurir, produk, status PDF, dan centang cek fisik ikut terbawa dan tersimpan di HP.</li>
+      <li>Untuk mengirim hasil cek dari HP ke komputer, tekan tombol yang sama di HP lalu buka linknya di komputer. Centang dari kedua perangkat digabung.</li>
+    </ol>
+    <textarea id="slink" readonly aria-label="Link daftar"></textarea>
+    <div class="acts"><button id="scopy" class="fill" type="button"><span class="ms">content_copy</span>Salin link</button><button id="sshare" class="tonal" type="button" hidden><span class="ms">share</span>Bagikan</button></div>
+  </div>
+</dialog>
 <div id="snack" role="status"></div>
 
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -256,6 +278,7 @@ dialog .pad{max-height:90vh;overflow:auto}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script>
 /*PARSE-START*/
 const COURIER={spx:'Shopee (SPX)',jnt:'J&T Express',cgo:'J&T Cargo'};
@@ -433,35 +456,35 @@ function renderBulk(){
   const n=bulk.length;
   $('tcount').hidden=!n;$('tcount').textContent=n;
   $('bph').hidden=!!n;$('bres').hidden=!n;
-  const all=bulk.map((b,i)=>({...b,i,hit:index.get(b.resi),chk:checks[b.resi]}));
-  const ok=all.filter(x=>x.hit).length,ck=all.filter(x=>x.chk).length;
+  const all=bulk.map((b,i)=>{const hit=index.get(b.resi);return {...b,i,hit,chk:checks[b.resi],has:!!hit||!!b.pdf,pkr:hit?.packer||b.pk||'',cr:hit?.courier||b.cr||''}});
+  const ok=all.filter(x=>x.has).length,ck=all.filter(x=>x.chk).length;
   $('mnum').textContent=ck;$('mtot').textContent=n;$('mbar').style.width=(n?ck/n*100:0)+'%';
   if(n)$('bulkinfo').textContent=`${n} resi dari ${bulkSrc}`;
   if(!n)return;
   const qt=$('fq').value.trim().toLowerCase(),q=norm(qt);
-  let rows=all.filter(x=>filt==='all'||(filt==='ok'&&x.hit)||(filt==='miss'&&!x.hit)||(filt==='chk'&&x.chk)||(filt==='unchk'&&!x.chk));
-  if(qt)rows=rows.filter(x=>(q&&(norm(x.resi).includes(q)||norm(x.order).includes(q)))||[x.hit?.packer,x.product,x.hit?.product,x.courier].some(v=>String(v??'').toLowerCase().includes(qt)));
+  let rows=all.filter(x=>filt==='all'||(filt==='ok'&&x.has)||(filt==='miss'&&!x.has)||(filt==='chk'&&x.chk)||(filt==='unchk'&&!x.chk));
+  if(qt)rows=rows.filter(x=>(q&&(norm(x.resi).includes(q)||norm(x.order).includes(q)))||[x.pkr,x.product,x.hit?.product,x.courier].some(v=>String(v??'').toLowerCase().includes(qt)));
   const lab={all:`Semua (${n})`,ok:`Ada di PDF (${ok})`,miss:`Tidak ada di PDF (${n-ok})`,chk:`Sudah dicek fisik (${ck})`,unchk:`Belum dicek fisik (${n-ck})`};
   document.querySelectorAll('#chips button').forEach(b=>b.textContent=lab[b.dataset.f]);
   const dlList=rows.filter(x=>x.hit);
   $('dlall').disabled=!dlList.length;$('dlall').innerHTML=`<span class="ms">download</span>Unduh ${filt==='all'&&!qt?'semua':'hasil ini'} (${dlList.length})`;
   $('cpmiss').disabled=ck===n;
   $('tb').innerHTML=rows.map(x=>{
-    const h=x.hit,cour=h?`<span class="tag t-${h.courier}">${esc(COURIER[h.courier])}</span>`:x.courier?`<span class="tag t-none">${esc(x.courier)}</span>`:'';
+    const h=x.hit,cour=x.cr?`<span class="tag t-${x.cr}">${esc(COURIER[x.cr])}</span>`:x.courier?`<span class="tag t-none">${esc(x.courier)}</span>`:'';
     const tm=x.chk?new Date(x.chk).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}):'';
     return `<tr data-r="${esc(x.resi)}" class="${[dres===x.resi?'on':'',x.chk?'chk':''].join(' ')}"><td>${x.i+1}</td>
-      <td class="pk">${esc(h?.packer||'—')}</td>
+      <td class="pk">${esc(x.pkr||'—')}</td>
       <td class="r"><span class="cell"><span class="mono">${hl(x.resi,q)}</span>${cpBtn(x.resi)}</span></td>
       <td>${cour}</td>
       <td class="p">${esc(x.product||h?.product||'')}</td><td>${esc(x.qty)}</td>
-      <td>${h?`<span class="st ok"><span class="ms">check_circle</span>Ada</span><div class="sub" title="${esc(files[h.file].name)}">hal. ${h.pages.join(', ')}</div>`:'<span class="st miss"><span class="ms">error</span>Tidak ada</span>'}</td>
+      <td>${h?`<span class="st ok"><span class="ms">check_circle</span>Ada</span><div class="sub" title="${esc(files[h.file].name)}">hal. ${h.pages.join(', ')}</div>`:x.pdf?'<span class="st ok"><span class="ms">check_circle</span>Ada</span><div class="sub">PDF di perangkat lain</div>':'<span class="st miss"><span class="ms">error</span>Tidak ada</span>'}</td>
       <td class="f"><label class="cb${x.chk?' on':''}"><input type="checkbox" data-k="${esc(x.resi)}"${x.chk?' checked':''} aria-label="Cek fisik ${esc(x.resi)}">${x.chk?'Sudah '+tm:'Belum'}</label></td>
       <td class="a">${h?`<button class="ib" type="button" data-s="${esc(x.resi)}" aria-label="Lihat ${esc(x.resi)}" title="Lihat label"><span class="ms">visibility</span></button><button class="ib" type="button" data-d="${esc(x.resi)}" aria-label="Unduh ${esc(x.resi)}" title="Unduh PDF"><span class="ms">download</span></button>`:''}</td></tr>`}).join('');
   $('bempty').textContent=rows.length?'':'Tidak ada resi yang cocok dengan pencarian atau saringan ini.';
   $('bempty').hidden=!!rows.length;
   if($('bmsg').dataset.keep!=='1'){
-    $('bmsg').className=index.size?'':'err';
-    $('bmsg').textContent=index.size?`${ok} dari ${n} resi ditemukan di PDF · ${ck} sudah dicek fisik.`:'Belum ada PDF resi di sesi ini. Unggah PDF / ZIP resi supaya label bisa dilihat dan diunduh. Cek fisik tetap bisa jalan tanpa PDF.';
+    $('bmsg').className=index.size||bulk.some(x=>x.pdf)?'':'err';
+    $('bmsg').textContent=index.size||bulk.some(x=>x.pdf)?`${ok} dari ${n} resi ditemukan di PDF · ${ck} sudah dicek fisik.`:'Belum ada PDF resi di sesi ini. Unggah PDF / ZIP resi supaya label bisa dilihat dan diunduh. Cek fisik tetap bisa jalan tanpa PDF.';
   }
   if(q&&rows.length===1&&rows[0].hit&&norm(rows[0].resi)===q&&dres!==rows[0].resi&&!$('dlg').open)showIn('d',rows[0].resi);
 }
@@ -488,7 +511,7 @@ function scan(raw){
   checks[b.resi]=Date.now();save();
   play('ok');flash();
   const left=bulk.filter(x=>!checks[x.resi]).length;
-  sres('ok','check_circle',`<b>${esc(b.resi)}</b> tercentang${index.get(b.resi)?.packer?' · '+esc(index.get(b.resi).packer):''}. ${left?`Sisa ${left} belum dicek.`:'Semua resi sudah dicek!'}`);
+  sres('ok','check_circle',`<b>${esc(b.resi)}</b> tercentang${(index.get(b.resi)?.packer||b.pk)?' · '+esc(index.get(b.resi)?.packer||b.pk):''}. ${left?`Sisa ${left} belum dicek.`:'Semua resi sudah dicek!'}`);
   renderBulk();
   const tr=[...$('tb').rows].find(r=>r.dataset.r===b.resi);if(tr)tr.scrollIntoView({block:'nearest'});
 }
@@ -585,8 +608,77 @@ $('dx').addEventListener('click',()=>$('dlg').close());
 $('dlg').addEventListener('click',e=>{if(e.target===$('dlg'))$('dlg').close()});
 $('dlg').addEventListener('close',()=>{tok.d++;$('si').focus({preventScroll:true});kick()});
 
+/* ---------- send list to another device (QR / link) ---------- */
+const b64u={enc:u=>{let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')},
+  dec:t=>{const s=atob(t.replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(s,c=>c.charCodeAt(0))}};
+async function zip(data,inflate){
+  const cs=inflate?(window.DecompressionStream&&new DecompressionStream('deflate-raw')):(window.CompressionStream&&new CompressionStream('deflate-raw'));
+  if(!cs)return null;
+  const out=new Response(new Blob([inflate?data:new TextEncoder().encode(data)]).stream().pipeThrough(cs));
+  return inflate?await out.text():new Uint8Array(await out.arrayBuffer());
+}
+async function packList(){
+  const P=[],K=[],ix=(a,v)=>{if(!v)return -1;let i=a.indexOf(v);if(i<0)i=a.push(v)-1;return i};
+  const t0=Math.min(Date.now(),...Object.values(checks));
+  const r=bulk.map(b=>{const h=index.get(b.resi);return [b.resi,ix(K,h?.packer||b.pk),h?.courier||b.cr||'',ix(P,b.product||h?.product||''),b.qty||'',(h||b.pdf)?1:0,checks[b.resi]?Math.round((checks[b.resi]-t0)/1000):-1,b.order||'']});
+  const json=JSON.stringify({v:1,s:bulkSrc,t:t0,p:P,k:K,r});
+  const z=await zip(json).catch(()=>null);
+  return z?'z'+b64u.enc(z):'j'+b64u.enc(new TextEncoder().encode(json));
+}
+async function unpack(code){
+  const raw=b64u.dec(code.slice(1));
+  const json=code[0]==='z'?await zip(raw,true):new TextDecoder().decode(raw);
+  const d=JSON.parse(json);if(!d||d.v!==1||!Array.isArray(d.r))throw new Error('format');
+  const list=[],ck={};
+  for(const [resi,k,cr,p,qty,pdf,c,order] of d.r){
+    const R=norm(resi);if(!R)continue;
+    list.push({resi:R,pk:String(d.k[k]||''),cr:COURIER[cr]?cr:'',product:String(d.p[p]||''),qty:String(qty??''),pdf:!!pdf,courier:'',order:String(order||'')});
+    if(c>=0)ck[R]=d.t+c*1000;
+  }
+  return {src:String(d.s||'daftar'),list,ck};
+}
+async function openShare(){
+  if(!bulk.length)return;
+  const link=location.href.split('#')[0]+'#d='+await packList();
+  $('slink').value=link;
+  const w=$('swarn');w.hidden=true;
+  if(!/^https?:$/.test(location.protocol)){w.hidden=false;w.textContent='Halaman ini dibuka dari file di komputer, jadi linknya tidak bisa dibuka di HP. Buka aplikasinya lewat link GitHub Pages dulu, lalu tekan Kirim ke HP lagi.'}
+  try{
+    if(!window.qrcode)throw new Error('lib');
+    const qr=qrcode(0,'L');qr.addData(link);qr.make();
+    $('qr').innerHTML=qr.createSvgTag({cellSize:4,margin:2,scalable:true});
+  }catch(e){$('qr').innerHTML='';$('qr').textContent=e.message==='lib'?'Pustaka QR gagal dimuat. Pakai Salin link.':'Daftar terlalu panjang untuk QR. Pakai Salin link lalu kirim lewat WhatsApp.'}
+  $('sshare').hidden=!navigator.share;
+  $('share').showModal();kick();
+}
+$('sendb').addEventListener('click',openShare);
+$('sx').addEventListener('click',()=>$('share').close());
+$('share').addEventListener('click',e=>{if(e.target===$('share'))$('share').close()});
+$('share').addEventListener('close',()=>{$('si').focus({preventScroll:true});kick()});
+$('scopy').addEventListener('click',()=>copy($('slink').value,'Link disalin. Kirim ke HP lewat WhatsApp.'));
+$('sshare').addEventListener('click',()=>{navigator.share({title:'Daftar resi',url:$('slink').value}).catch(()=>{})});
+
 restore();
-if(bulk.length){setMode('bulk');renderBulk()}
+async function importHash(){
+  const m=location.hash.match(/^#d=([jz][A-Za-z0-9_-]+)$/);
+  if(m){
+    try{
+      const d=await unpack(m[1]);
+      if(d.src===bulkSrc&&bulk.length){
+        const known=new Map(bulk.map(b=>[b.resi,b]));
+        d.list.forEach(x=>{const b=known.get(x.resi);if(!b)bulk.push(x);else{b.pk=b.pk||x.pk;b.cr=b.cr||x.cr;b.pdf=b.pdf||x.pdf}});
+        let add=0;for(const k in d.ck)if(!checks[k]){checks[k]=d.ck[k];add++}
+        snack(`Daftar digabung · ${add} centang baru dari perangkat lain`);
+      }else{bulk=d.list;bulkSrc=d.src;checks=d.ck;snack(`Daftar dimuat: ${d.list.length} resi`)}
+      save();
+    }catch(e){snack('Link daftar rusak atau tidak lengkap')}
+    try{history.replaceState(null,'',location.href.split('#')[0])}catch(e){}
+  }
+  if(bulk.length){setMode('bulk');renderBulk()}
+}
+importHash();
+addEventListener('hashchange',importHash);
+
 }
 </script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#q,#paste,#fq').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
