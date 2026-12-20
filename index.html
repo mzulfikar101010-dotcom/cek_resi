@@ -207,7 +207,19 @@ td.f{white-space:nowrap}
 .cb input{width:20px;height:20px;accent-color:var(--ok);cursor:pointer;margin:0}
 .cb.on{color:var(--ok);font-weight:500}
 td.a{white-space:nowrap;text-align:right}
-@media(max-width:640px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:2px 12px;padding-inline-start:7.5rem;text-align:start;max-width:none;white-space:normal;min-width:0}.stack td::before{content:attr(data-l);float:inline-start;width:7rem;margin-inline-start:-7rem;color:var(--mut);font-size:12px;line-height:2.4}.stack td:empty{display:none}td.r .cell{display:inline-flex}}
+td.a button{min-height:36px;padding:0 12px;font-size:13px}
+@media(max-width:640px){
+#tbl thead,#tbl td.p,#tbl td.q,#tbl td.a,#tbl .sub{display:none}
+#tbl tbody tr{display:grid;grid-template-columns:28px auto auto minmax(0,1fr) auto;grid-template-areas:"n r r r f" "n pk k s f";column-gap:8px;row-gap:2px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line)}
+#tbl td{border:0;padding:0;max-width:none;min-width:0}
+#tbl td.n{grid-area:n;color:var(--mut);font-size:13px;align-self:start;padding-top:6px}
+#tbl td.r{grid-area:r}#tbl td.r .mono{font-size:17px}
+#tbl td.pk{grid-area:pk;font-size:13px}#tbl td.k{grid-area:k}#tbl td.s{grid-area:s}
+#tbl td.f{grid-area:f}
+#tbl .cb{flex-direction:column;gap:2px;font-size:11px;min-width:56px}#tbl .cb input{width:28px;height:28px}
+#tbl tr.chk{background:var(--okt)}
+#tbl tr.tap{cursor:pointer}
+}
 dialog{border:0;border-radius:28px;padding:0;max-width:min(580px,94vw);width:100%;background:var(--sur);color:var(--ink);box-shadow:0 8px 32px rgba(0,0,0,.3)}
 dialog::backdrop{background:rgba(0,0,0,.45)}
 dialog .pad{max-height:90vh;overflow:auto}
@@ -231,8 +243,8 @@ dialog .pad{max-height:90vh;overflow:auto}
       </div>
       <div id="bmsg"></div>
     </div>
-    <div class="scroll"><table class="stack" id="tbl">
-      <thead><tr><th>No</th><th>Packer</th><th>Resi</th><th>Kurir</th><th>Produk</th><th>Qty</th><th>Status PDF</th><th>Cek fisik</th><th>Aksi</th></tr></thead>
+    <div class="scroll"><table id="tbl">
+      <thead><tr><th>No</th><th>Packer</th><th>Resi</th><th>Kurir</th><th class="p">Produk</th><th class="q">Qty</th><th>Status PDF</th><th>Cek fisik</th><th>Label PDF</th></tr></thead>
       <tbody id="tb"></tbody>
     </table></div>
     <div id="bempty" class="note"></div>
@@ -469,17 +481,18 @@ function renderBulk(){
   const dlList=rows.filter(x=>x.hit);
   $('dlall').disabled=!dlList.length;$('dlall').innerHTML=`<span class="ms">download</span>Unduh ${filt==='all'&&!qt?'semua':'hasil ini'} (${dlList.length})`;
   $('cpmiss').disabled=ck===n;
-  $('tb').innerHTML=rows.map(x=>{
+  rows.sort((a,b)=>(!a.pkr-!b.pkr)||a.pkr.localeCompare(b.pkr,'id',{sensitivity:'base'})||a.i-b.i);
+  $('tb').innerHTML=rows.map((x,j)=>{
     const h=x.hit,cour=x.cr?`<span class="tag t-${x.cr}">${esc(COURIER[x.cr])}</span>`:x.courier?`<span class="tag t-none">${esc(x.courier)}</span>`:'';
     const tm=x.chk?new Date(x.chk).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}):'';
-    return `<tr data-r="${esc(x.resi)}" class="${[dres===x.resi?'on':'',x.chk?'chk':''].join(' ')}"><td>${x.i+1}</td>
+    return `<tr data-r="${esc(x.resi)}" class="${[dres===x.resi?'on':'',x.chk?'chk':'',h?'tap':''].join(' ')}"><td class="n">${j+1}</td>
       <td class="pk">${esc(x.pkr||'—')}</td>
       <td class="r"><span class="cell"><span class="mono">${hl(x.resi,q)}</span>${cpBtn(x.resi)}</span></td>
-      <td>${cour}</td>
-      <td class="p">${esc(x.product||h?.product||'')}</td><td>${esc(x.qty)}</td>
-      <td>${h?`<span class="st ok"><span class="ms">check_circle</span>Ada</span><div class="sub" title="${esc(files[h.file].name)}">hal. ${h.pages.join(', ')}</div>`:x.pdf?'<span class="st ok"><span class="ms">check_circle</span>Ada</span><div class="sub">PDF di perangkat lain</div>':'<span class="st miss"><span class="ms">error</span>Tidak ada</span>'}</td>
+      <td class="k">${cour}</td>
+      <td class="p">${esc(x.product||h?.product||'')}</td><td class="q">${esc(x.qty)}</td>
+      <td class="s">${h?`<span class="st ok"><span class="ms">check_circle</span>Ada</span><div class="sub" title="${esc(files[h.file].name)}">hal. ${h.pages.join(', ')}</div>`:x.pdf?'<span class="st ok"><span class="ms">check_circle</span>Ada</span><div class="sub">PDF di perangkat lain</div>':'<span class="st miss"><span class="ms">error</span>Tidak ada</span>'}</td>
       <td class="f"><label class="cb${x.chk?' on':''}"><input type="checkbox" data-k="${esc(x.resi)}"${x.chk?' checked':''} aria-label="Cek fisik ${esc(x.resi)}">${x.chk?'Sudah '+tm:'Belum'}</label></td>
-      <td class="a">${h?`<button class="ib" type="button" data-s="${esc(x.resi)}" aria-label="Lihat ${esc(x.resi)}" title="Lihat label"><span class="ms">visibility</span></button><button class="ib" type="button" data-d="${esc(x.resi)}" aria-label="Unduh ${esc(x.resi)}" title="Unduh PDF"><span class="ms">download</span></button>`:''}</td></tr>`}).join('');
+      <td class="a">${h?`<button class="out" type="button" data-s="${esc(x.resi)}" aria-label="Lihat label ${esc(x.resi)}"><span class="ms">visibility</span>Lihat</button> <button class="out" type="button" data-d="${esc(x.resi)}" aria-label="Unduh PDF ${esc(x.resi)}"><span class="ms">download</span>Unduh</button>`:''}</td></tr>`}).join('');
   $('bempty').textContent=rows.length?'':'Tidak ada resi yang cocok dengan pencarian atau saringan ini.';
   $('bempty').hidden=!!rows.length;
   if($('bmsg').dataset.keep!=='1'){
@@ -592,7 +605,8 @@ $('chips').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(
 $('tb').addEventListener('change',e=>{const k=e.target.closest('[data-k]');if(!k)return;if(k.checked)checks[k.dataset.k]=Date.now();else delete checks[k.dataset.k];save();renderBulk()});
 $('tb').addEventListener('click',e=>{
   const d=e.target.closest('[data-d]');if(d){$('bmsg').dataset.keep='1';dlOne(d.dataset.d,$('bmsg'));return}
-  const s=e.target.closest('[data-s]');if(s)showIn('d',s.dataset.s);
+  const s=e.target.closest('[data-s]');if(s){showIn('d',s.dataset.s);return}
+  if(matchMedia('(max-width:640px)').matches&&!e.target.closest('label,button,input')){const tr=e.target.closest('tr.tap');if(tr)showIn('d',tr.dataset.r)}
 });
 $('dlall').addEventListener('click',()=>{
   const vis=new Set([...$('tb').rows].map(r=>r.dataset.r));
